@@ -85,6 +85,16 @@ export const desktopLocations = [
     { platform: "darwin" },
   ),
   ...locations(
+    "Antigravity",
+    "direct",
+    "Desktop application caches, excluding user profiles",
+    {
+      "antigravity.cache": "Library/Application Support/Antigravity/Cache",
+      "antigravity.code-cache": "Library/Application Support/Antigravity/Code Cache",
+    },
+    { platform: "darwin" },
+  ),
+  ...locations(
     "Cypress",
     "retained",
     "Installed browser testing binaries",

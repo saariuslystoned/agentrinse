@@ -21,6 +21,14 @@ export const agentsLocations = [
     },
   ),
   ...locations(
+    "Antigravity",
+    "retained",
+    "Conversation state, artifacts, databases and runtime files stay opaque",
+    {
+      "antigravity.state": ".gemini/antigravity",
+    },
+  ),
+  ...locations(
     "AgentRinse",
     "retained",
     "Retained audit records, plans, runs and quarantine recovery payloads",

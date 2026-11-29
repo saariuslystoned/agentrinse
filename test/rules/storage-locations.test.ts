@@ -28,8 +28,8 @@ it("preserves the inspection method for every location in the storage audit", ()
   );
   const supplied = new Set(catalog.suppliedLocations.map((rule) => "@" + rule.id));
   const locations = Object.values(auditedLocations).flat();
-  expect(new Set(locations).size).toBe(151);
-  expect(locations).toHaveLength(151);
+  expect(new Set(locations).size).toBe(154);
+  expect(locations).toHaveLength(154);
 
   for (const [method, paths] of Object.entries(auditedLocations)) {
     for (const path of paths) {

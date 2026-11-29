@@ -162,3 +162,57 @@ it("measures only selected cache leaves and reports excluded history, aliases, m
     "Unknown storage rule",
   );
 });
+
+it("keeps Antigravity state opaque and inventories macOS desktop caches shallowly", async () => {
+  const home = await fixture(),
+    stateRoot = join(home, ".gemini", "antigravity"),
+    cacheRoot = join(home, "Library", "Application Support", "Antigravity", "Cache"),
+    codeCacheRoot = join(home, "Library", "Application Support", "Antigravity", "Code Cache");
+  await mkdir(join(stateRoot, "brain"), { recursive: true });
+  await writeFile(join(stateRoot, "brain", "artifact.md"), "private");
+  await writeFile(join(stateRoot, "conversation_summaries.db"), "sqlite");
+  await mkdir(join(cacheRoot, "Cache_Data"), { recursive: true });
+  await writeFile(join(cacheRoot, "index"), "abc");
+  await writeFile(join(cacheRoot, "Cache_Data", "nested-entry"), "123456");
+
+  const darwin = { platform: "darwin" as const, readMounts: async () => local };
+  const stateOnly = await inventoryStorage(
+    { home, rule: ["antigravity.state"], measure: true },
+    darwin,
+  );
+  expect(stateOnly.data.entriesInspected).toBe(0);
+  expect(stateOnly.data.areas[0]).toMatchObject({
+    rule: "antigravity.state",
+    owner: "Antigravity",
+    scope: "retained",
+    coverage: "stat-only",
+  });
+  expect(stateOnly.data.areas[0]).not.toHaveProperty("fileBytes");
+  expect(stateOnly.data.areas[0]).not.toHaveProperty("measurement");
+  expect(JSON.stringify(stateOnly)).not.toMatch(/artifact\.md|conversation_summaries\.db/);
+
+  const caches = await inventoryStorage(
+    { home, rule: ["antigravity.cache", "antigravity.code-cache"] },
+    darwin,
+  );
+  expect(caches.data.areas.find((a) => a.rule === "antigravity.cache")).toMatchObject({
+    coverage: "direct-complete",
+    directDirectories: 1,
+    excluded: 0,
+    fileBytes: { files: 1, logicalBytes: "3" },
+  });
+  expect(caches.data.areas.find((a) => a.rule === "antigravity.code-cache")?.coverage).toBe(
+    "missing",
+  );
+
+  await symlink(stateRoot, codeCacheRoot);
+  const linked = await inventoryStorage({ home, rule: ["antigravity.code-cache"] }, darwin);
+  expect(linked.data.areas[0]?.coverage).toBe("linked");
+
+  const linux = { platform: "linux" as const, readMounts: async () => local };
+  const linuxState = await inventoryStorage({ home, rule: ["antigravity.state"] }, linux);
+  expect(linuxState.data.areas[0]?.coverage).toBe("stat-only");
+  await expect(inventoryStorage({ home, rule: ["antigravity.cache"] }, linux)).rejects.toThrow(
+    "Unknown storage rule",
+  );
+});

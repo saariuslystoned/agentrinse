@@ -6,6 +6,10 @@ The project follows semantic versioning after its first supported release.
 
 ## [Unreleased]
 
+### Added
+
+- `storage` and `storage-rules` inventory Antigravity retained state (`~/.gemini/antigravity`) and macOS desktop caches (`Cache` and `Code Cache`) read-only.
+
 ## [1.3.0] - 2026-11-27
 
 ### Added
