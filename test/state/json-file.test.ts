@@ -128,6 +128,23 @@ describe("atomic JSON files", () => {
     await expectPosixMode(join(root, "config.json"), 0o600);
   });
 
+  it("refuses to follow a symlinked destination directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "agentrinse-state-link-"));
+    const realDir = join(root, "real");
+    const linkDir = join(root, "link");
+    await mkdir(realDir);
+    await symlink(realDir, linkDir, process.platform === "win32" ? "junction" : "dir");
+
+    await expect(writeJsonAtomic(join(linkDir, "secret.json"), { ok: true })).rejects.toThrow(
+      /destination directory is not a real directory/,
+    );
+    await expect(writeJsonExclusive(join(linkDir, "exclusive.json"), { ok: true })).rejects.toThrow(
+      /destination directory is not a real directory/,
+    );
+    await expect(stat(join(realDir, "secret.json"))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(stat(join(realDir, "exclusive.json"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   it(
     "repairs and verifies AgentRinse-owned state directories",
     async () => {

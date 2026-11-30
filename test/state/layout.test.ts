@@ -19,6 +19,20 @@ describe("state layout", () => {
     ).toBe("/fixture/xdg/agentrinse");
   });
 
+  it("ignores empty and relative XDG_STATE_HOME values", () => {
+    expect(resolveStateRoot("/tmp/home", undefined, { XDG_STATE_HOME: "" })).toBe(
+      "/tmp/home/.local/state/agentrinse",
+    );
+    expect(resolveStateRoot("/tmp/home", undefined, { XDG_STATE_HOME: "relative" })).toBe(
+      "/tmp/home/.local/state/agentrinse",
+    );
+    expect(
+      resolveStateRoot("/tmp/home", "/tmp/explicit", {
+        XDG_STATE_HOME: "relative",
+      }),
+    ).toBe("/tmp/explicit");
+  });
+
   it("builds stable state subdirectories", () => {
     expect(stateLayout("/fixture/state")).toEqual({
       root: "/fixture/state",

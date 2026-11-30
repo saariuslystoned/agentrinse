@@ -120,7 +120,7 @@ describe("doctor command", () => {
     );
   });
 
-  it("isolates invalid config, Docker failure, stale lock, and schema drift", async () => {
+  it("keeps lock and schema checks when configuration cannot be parsed", async () => {
     const value = await setup();
     await writeFile(value.configPath, '{"schemaVersion":2}\n');
     const layout = stateLayout(value.stateRoot);
@@ -165,8 +165,12 @@ describe("doctor command", () => {
       expect.objectContaining({ id: "config", status: "error" }),
     );
     expect(result.report.checks).toContainEqual(
-      expect.objectContaining({ id: "docker", status: "pass" }),
+      expect.objectContaining({
+        id: "config-dependent-checks",
+        status: "error",
+      }),
     );
+    expect(result.report.checks.some((check) => check.id === "docker")).toBe(false);
     expect(result.report.checks).toContainEqual(
       expect.objectContaining({ id: "apply-lock", status: "warning" }),
     );
@@ -575,5 +579,39 @@ describe("doctor command", () => {
         summary: "0 persisted record(s) are compatible",
       }),
     );
+  });
+
+  it("does not treat built-in defaults as a parsed configuration", async () => {
+    const value = await setup();
+    await writeFile(value.configPath, "{");
+
+    const result = await executeDoctorCommand({
+      home: value.home,
+      config: value.configPath,
+      stateDir: value.stateRoot,
+      json: true,
+      dependencies: {
+        platform: "linux",
+        now: () => new Date("2026-07-24T00:00:00.000Z"),
+        runCommand: healthyRunner,
+      },
+    });
+
+    expect(result.report.status).toBe("error");
+    expect(result.report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "config",
+        status: "error",
+      }),
+    );
+    expect(result.report.checks).toContainEqual(
+      expect.objectContaining({
+        id: "config-dependent-checks",
+        status: "error",
+        summary: "adapter and cleanup checks were not run",
+      }),
+    );
+    expect(result.report.checks.some((check) => check.id === "git:porcelain")).toBe(false);
+    expect(result.report.checks.some((check) => check.id.startsWith("provider:"))).toBe(false);
   });
 });

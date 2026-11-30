@@ -5,6 +5,23 @@ import { DEFAULT_CONFIG } from "./defaults.js";
 import { resolveConfigPath, type ConfigEnvironment } from "./path.js";
 import { agentRinseConfigSchema, type AgentRinseConfig } from "./schema.js";
 
+function mergeAdapters(parsed: AgentRinseConfig["adapters"]): AgentRinseConfig["adapters"] {
+  const adapters: AgentRinseConfig["adapters"] = {
+    ...structuredClone(DEFAULT_CONFIG.adapters),
+  };
+  for (const id of Object.keys(parsed) as (keyof AgentRinseConfig["adapters"])[]) {
+    const override = parsed[id];
+    if (override === undefined) {
+      continue;
+    }
+    adapters[id] = {
+      ...adapters[id],
+      ...override,
+    };
+  }
+  return adapters;
+}
+
 export async function loadConfig(path?: string): Promise<AgentRinseConfig> {
   if (path === undefined) {
     return structuredClone(DEFAULT_CONFIG);
@@ -16,10 +33,7 @@ export async function loadConfig(path?: string): Promise<AgentRinseConfig> {
   return {
     ...structuredClone(DEFAULT_CONFIG),
     ...parsed,
-    adapters: {
-      ...structuredClone(DEFAULT_CONFIG.adapters),
-      ...parsed.adapters,
-    },
+    adapters: mergeAdapters(parsed.adapters),
     audit: {
       ...DEFAULT_CONFIG.audit,
       ...parsed.audit,

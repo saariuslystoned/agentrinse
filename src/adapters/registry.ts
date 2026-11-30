@@ -148,7 +148,7 @@ export function createAuditAdapters(
     );
   }
 
-  if (config.adapters.runtime?.enabled !== false) {
+  if (config.adapters.runtime?.enabled === true) {
     adapters.push(
       new RuntimeAuditAdapter({
         platform,

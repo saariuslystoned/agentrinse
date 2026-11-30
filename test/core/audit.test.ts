@@ -159,6 +159,13 @@ describe("runAudit", () => {
     expect(createAuditAdapters(config).map((adapter) => adapter.id)).toContain("runtime");
   });
 
+  it("does not enable runtime inventory from a root-only adapter entry", () => {
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.adapters.runtime = { root: "/tmp/agentrinse-runtime" };
+
+    expect(createAuditAdapters(config).map((adapter) => adapter.id)).not.toContain("runtime");
+  });
+
   it("adds artifacts only when explicit projects are configured", () => {
     const config = structuredClone(DEFAULT_CONFIG);
     config.artifacts.projects = [

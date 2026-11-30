@@ -26,6 +26,25 @@ describe("findMountBoundaries", () => {
     });
   });
 
+  it("blocks a mount whose directory name starts with dot-dot", async () => {
+    const target = await realpath(await mkdtemp(join(tmpdir(), "agentrinse-mount-")));
+    const nested = join(target, "..mnt");
+    const mountInfo = [
+      "21 1 8:1 / / rw - ext4 /dev/root rw",
+      `22 21 8:1 /source ${nested} rw - ext4 /dev/root rw`,
+    ].join("\n");
+
+    await expect(
+      findMountBoundaries(target, {
+        platform: "linux",
+        linuxMountInfo: mountInfo,
+      }),
+    ).resolves.toEqual({
+      status: "blocked",
+      paths: [nested],
+    });
+  });
+
   it("detects macOS mount paths and fails closed on warnings", async () => {
     const target = await realpath(await mkdtemp(join(tmpdir(), "agentrinse-mount-")));
     const nested = join(target, "volume");
