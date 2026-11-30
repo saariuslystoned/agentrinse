@@ -168,6 +168,13 @@ export async function ensurePrivateDirectory(directory: string): Promise<void> {
   await ensurePrivateDirectories([directory]);
 }
 
+async function assertRealDirectory(directory: string): Promise<void> {
+  const stats = await lstat(directory);
+  if (!stats.isDirectory() || stats.isSymbolicLink()) {
+    throw new Error(`destination directory is not a real directory: ${directory}`);
+  }
+}
+
 export async function writeJsonAtomic(
   path: string,
   value: unknown,
@@ -176,6 +183,7 @@ export async function writeJsonAtomic(
   const directory = dirname(path);
   await ensurePrivateDirectories(options.privateDirectories ?? []);
   await mkdir(directory, { recursive: true, mode: 0o700 });
+  await assertRealDirectory(directory);
 
   const temporary = join(directory, `.${randomUUID()}.tmp`);
   const handle = await open(temporary, "wx", 0o600);
@@ -197,6 +205,7 @@ export async function writeJsonAtomic(
 export async function writeJsonExclusive(path: string, value: unknown): Promise<void> {
   const directory = dirname(path);
   await mkdir(directory, { recursive: true, mode: 0o700 });
+  await assertRealDirectory(directory);
 
   const handle = await open(path, "wx", 0o600);
   try {

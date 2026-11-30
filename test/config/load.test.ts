@@ -201,6 +201,50 @@ describe("loadConfig", () => {
     );
   });
 
+  it("keeps default adapter flags when only a root is set", async () => {
+    const root = await mkdtemp(join(tmpdir(), "agentrinse-config-"));
+    const path = join(root, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        schemaVersion: 1,
+        adapters: {
+          runtime: { root: "/tmp/agentrinse-runtime" },
+          codex: { root: "/tmp/codex-root" },
+        },
+      }),
+    );
+
+    const loaded = await loadConfig(path);
+    expect(loaded.adapters.runtime).toEqual({
+      enabled: false,
+      root: "/tmp/agentrinse-runtime",
+    });
+    expect(loaded.adapters.codex).toEqual({
+      enabled: true,
+      root: "/tmp/codex-root",
+    });
+  });
+
+  it("rejects overlapping targets whose directory name starts with dot-dot", async () => {
+    const root = await mkdtemp(join(tmpdir(), "agentrinse-config-"));
+    const path = join(root, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        schemaVersion: 1,
+        artifacts: {
+          projects: [
+            { root: "/tmp/project", names: ["dist"] },
+            { root: "/tmp/project/dist/..extra", names: ["dist"] },
+          ],
+        },
+      }),
+    );
+
+    await expect(loadConfig(path)).rejects.toThrow("artifact cleanup targets must not overlap");
+  });
+
   it("rejects ambiguous, relative, and malformed pins", async () => {
     const root = await mkdtemp(join(tmpdir(), "agentrinse-config-"));
     const path = join(root, "config.json");

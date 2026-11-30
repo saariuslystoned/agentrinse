@@ -6,7 +6,7 @@ import { PROVIDER_IDS, type ProviderAdapterId } from "../adapters/provider-specs
 import { loadConfigForHome } from "../config/load.js";
 import type { AgentRinseConfig } from "../config/schema.js";
 import type { AuditReport } from "../contracts/report.js";
-import { runAudit, type AuditProgressEvent } from "../core/audit.js";
+import { AuditPhaseDeadlineError, runAudit, type AuditProgressEvent } from "../core/audit.js";
 import { parseDurationMs } from "../core/duration.js";
 import { redactAuditReport, redactAuditValue } from "../core/redaction.js";
 import {
@@ -133,7 +133,7 @@ export async function executeAuditCommand(
   if (!quick && options.phaseTimeout !== undefined) {
     throw new Error("audit --phase-timeout requires --quick");
   }
-  const phaseTimeoutMs = quick ? parseDurationMs(options.phaseTimeout ?? "10s") : undefined;
+  const quickPhaseTimeoutMs = quick ? parseDurationMs(options.phaseTimeout ?? "10s") : undefined;
 
   const clock = options.now ?? (() => new Date());
   const commandId = randomUUID();
@@ -171,6 +171,18 @@ export async function executeAuditCommand(
   if (providers !== undefined) {
     assertAbsoluteSelectedProviderRoots(effectiveConfig, providers);
   }
+  const phaseTimeoutMs = quickPhaseTimeoutMs ?? effectiveConfig.audit.phaseTimeoutMs;
+  const deadlineMs = effectiveConfig.audit.deadlineMs;
+  const deadlineController = new AbortController();
+  const deadlineTimer = setTimeout(() => {
+    deadlineController.abort(new AuditPhaseDeadlineError("agentrinse", "collect", deadlineMs));
+  }, deadlineMs);
+  deadlineTimer.unref?.();
+  const signals = [deadlineController.signal];
+  if (options.signal !== undefined) {
+    signals.push(options.signal);
+  }
+  const auditSignal = signals.length === 1 ? signals[0]! : AbortSignal.any(signals);
   const startedAt = clock().toISOString();
   if (options.ndjson === true) {
     const data = {
@@ -180,7 +192,7 @@ export async function executeAuditCommand(
             profile: "quick",
             providers,
             measureBytes: false,
-            phaseTimeoutMs,
+            phaseTimeoutMs: quickPhaseTimeoutMs,
           }
         : {}),
     };
@@ -200,8 +212,8 @@ export async function executeAuditCommand(
         ...(providers === undefined ? {} : { providers }),
       }),
       now: clock,
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-      ...(phaseTimeoutMs === undefined ? {} : { phaseTimeoutMs }),
+      signal: auditSignal,
+      phaseTimeoutMs,
       ...(options.ndjson === true
         ? {
             onEvent: (event: AuditProgressEvent) => {
@@ -285,5 +297,7 @@ export async function executeAuditCommand(
       );
     }
     throw error;
+  } finally {
+    clearTimeout(deadlineTimer);
   }
 }

@@ -11,6 +11,8 @@ import {
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { isPathInside } from "./safety.js";
+
 type NativeOpenAt = (
   directoryFd: number,
   path: string,
@@ -285,7 +287,7 @@ export async function openPinnedProviderFile(
   const lexicalRoot = resolve(ownerRoot);
   const lexicalPath = resolve(path);
   const relativePath = relative(lexicalRoot, lexicalPath);
-  if (relativePath === "" || relativePath.startsWith("..") || isAbsolute(relativePath)) {
+  if (relativePath === "" || !isPathInside(lexicalRoot, lexicalPath)) {
     throw new Error(`provider file is outside its owner root: ${path}`);
   }
   const physicalRoot = await realpath(lexicalRoot);

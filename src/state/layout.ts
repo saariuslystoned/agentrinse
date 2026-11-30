@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 export type StateEnvironment = {
   XDG_STATE_HOME?: string;
@@ -24,7 +24,11 @@ export function resolveStateRoot(
   if (explicit !== undefined) {
     return resolve(explicit);
   }
-  if (environment.XDG_STATE_HOME !== undefined) {
+  if (
+    environment.XDG_STATE_HOME !== undefined &&
+    environment.XDG_STATE_HOME !== "" &&
+    isAbsolute(environment.XDG_STATE_HOME)
+  ) {
     return resolve(environment.XDG_STATE_HOME, "agentrinse");
   }
   return resolve(home, ".local", "state", "agentrinse");

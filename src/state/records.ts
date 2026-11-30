@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 
 import type { ZodType } from "zod";
@@ -21,12 +21,27 @@ export type JsonRecordFile<T> = {
   value: T;
 };
 
+async function assertRealDirectory(directory: string): Promise<void> {
+  const stats = await lstat(directory);
+  if (!stats.isDirectory() || stats.isSymbolicLink()) {
+    throw new Error(`state record directory is not a real directory: ${directory}`);
+  }
+}
+
+async function assertRegularFile(path: string): Promise<void> {
+  const stats = await lstat(path);
+  if (!stats.isFile() || stats.isSymbolicLink()) {
+    throw new Error(`state record is not a regular file: ${path}`);
+  }
+}
+
 export async function listJsonRecordFiles<T>(
   directory: string,
   schema: ZodType<T>,
 ): Promise<JsonRecordFile<T>[]> {
   let names: string[];
   try {
+    await assertRealDirectory(directory);
     names = await readdir(directory);
   } catch (error) {
     if (isMissing(error)) {
@@ -38,6 +53,7 @@ export async function listJsonRecordFiles<T>(
   const records: JsonRecordFile<T>[] = [];
   for (const name of names.filter((entry) => entry.endsWith(".json")).sort()) {
     const path = resolve(directory, name);
+    await assertRegularFile(path);
     records.push({
       name,
       path,

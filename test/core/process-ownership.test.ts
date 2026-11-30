@@ -51,6 +51,27 @@ describe("findProcessesUsingPath", () => {
     ]);
   });
 
+  it("treats a dot-dot named directory under the target as busy", async () => {
+    const root = await mkdtemp(join(tmpdir(), "agentrinse-proc-"));
+    const procRoot = join(root, "proc");
+    const target = join(root, "project");
+    const nested = join(target, "..cache");
+    await mkdir(target, { recursive: true });
+    await fakeProcess(procRoot, 404, 501, nested, [join(nested, "file")]);
+
+    const result = await findProcessesUsingPath(target, {
+      platform: "linux",
+      procRoot,
+      uid: 501,
+    });
+
+    expect(result.status).toBe("busy");
+    expect(result.matches).toEqual([
+      { pid: 404, source: "cwd", path: nested },
+      { pid: 404, source: "fd", path: join(nested, "file") },
+    ]);
+  });
+
   it("ignores processes owned by other users", async () => {
     const root = await mkdtemp(join(tmpdir(), "agentrinse-proc-"));
     const procRoot = join(root, "proc");

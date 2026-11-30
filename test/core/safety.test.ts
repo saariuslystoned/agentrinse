@@ -57,6 +57,13 @@ describe("isPathInside", () => {
   it("rejects sibling-prefix paths", () => {
     expect(isPathInside("/tmp/project", "/tmp/project-other")).toBe(false);
   });
+
+  it("keeps a directory whose name starts with dot-dot inside its parent", () => {
+    expect(isPathInside("/tmp/project", "/tmp/project/..cache")).toBe(true);
+    expect(isPathInside("/tmp/project", "/tmp/project/..cache/file")).toBe(true);
+    expect(isPathInside("/tmp/project", "/tmp")).toBe(false);
+    expect(isPathInside("/tmp/project", "/tmp/project/../outside")).toBe(false);
+  });
 });
 
 describe("assertDestructiveFixtureRoot", () => {

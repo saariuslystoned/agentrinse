@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import type { ZodType } from "zod";
 
 import { PROVIDER_SPECS } from "../adapters/provider-specs.js";
-import { DEFAULT_CONFIG } from "../config/defaults.js";
 import { loadConfigForHome } from "../config/load.js";
 import { agentRinseConfigSchema, type AgentRinseConfig } from "../config/schema.js";
 import { cleanupPlanSchema, type CleanupPlan } from "../contracts/plan.js";
@@ -140,13 +139,18 @@ function platformCheck(platform: NodeJS.Platform): DoctorCheck {
   };
 }
 
+type ConfigCheckResult =
+  | { loaded: true; config: AgentRinseConfig; checks: DoctorCheck[] }
+  | { loaded: false; checks: DoctorCheck[] };
+
 async function configChecks(
   options: DoctorCommandOptions,
   environment: NodeJS.ProcessEnv,
-): Promise<{ checks: DoctorCheck[]; config: AgentRinseConfig }> {
+): Promise<ConfigCheckResult> {
   try {
     const loaded = await loadConfigForHome(options.home, options.config, environment);
     return {
+      loaded: true,
       config: loaded.config,
       checks: [
         loaded.exists
@@ -167,7 +171,7 @@ async function configChecks(
     };
   } catch (error) {
     return {
-      config: structuredClone(DEFAULT_CONFIG),
+      loaded: false,
       checks: [
         {
           id: "config",
@@ -741,6 +745,23 @@ export async function executeDoctorCommand(
   const root = resolveStateRoot(options.home, options.stateDir, environment);
   const layout = stateLayout(root);
   const loaded = await configChecks(options, environment);
+  const configDependentChecks: DoctorCheck[] = loaded.loaded
+    ? [
+        ...(await gitChecks(loaded.config, runCommand)),
+        await dockerCheck(loaded.config.adapters.docker?.enabled === true, runCommand),
+        ...(await providerChecks(options.home, loaded.config, platform)),
+        ...(await artifactChecks(loaded.config)),
+      ]
+    : [
+        {
+          id: "config-dependent-checks",
+          status: "error",
+          summary: "adapter and cleanup checks were not run",
+          detail:
+            "The configuration file could not be parsed, so built-in defaults were not substituted for it.",
+          remediation: "Fix the configuration file, then run doctor again.",
+        },
+      ];
   const checks: DoctorCheck[] = [
     platformCheck(platform),
     ...loaded.checks,
@@ -751,12 +772,9 @@ export async function executeDoctorCommand(
       dependencies.readProcessStat ?? (() => readFile("/proc/self/stat", "utf8")),
     ),
     await recoveryMutexCheck(platform, runCommand),
-    ...(await gitChecks(loaded.config, runCommand)),
-    await dockerCheck(loaded.config.adapters.docker?.enabled === true, runCommand),
+    ...configDependentChecks,
     await moleCheck(platform, runCommand),
     await databaseMaintenanceCheck(runCommand),
-    ...(await providerChecks(options.home, loaded.config, platform)),
-    ...(await artifactChecks(loaded.config)),
     await lockCheck(layout.locks, dependencies.lock),
     await schemaDirectoryCheck("schema:audits", layout.audits, auditReportSchema),
     ...(await planDirectoryChecks(layout.plans)),

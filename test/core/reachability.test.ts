@@ -70,6 +70,26 @@ describe("ReachabilityIndex", () => {
     ]);
   });
 
+  it("matches a dot-dot named path under a subtree root", () => {
+    const index = new ReachabilityIndex();
+    index.add({
+      code: "provider-managed-worktree",
+      source: "codex",
+      path: "/tmp/repo",
+      scope: "subtree",
+      detail: "Codex owns this managed worktree.",
+    });
+
+    expect(index.rootsFor("/tmp/repo/..cache", "2026-07-24T00:00:00.000Z")).toEqual([
+      {
+        code: "provider-managed-worktree",
+        source: "codex",
+        observedAt: "2026-07-24T00:00:00.000Z",
+        detail: "Codex owns this managed worktree.",
+      },
+    ]);
+  });
+
   it("deduplicates identical evidence", () => {
     const index = new ReachabilityIndex();
     const root = {

@@ -733,6 +733,19 @@ describe("applyCleanupPlan", () => {
     ).rejects.toBeInstanceOf(ApplySafetyError);
   });
 
+  it("rejects a state directory whose name starts with dot-dot", async () => {
+    const value = await fixture();
+
+    await expect(
+      applyCleanupPlan({
+        input: value.plan,
+        config: value.config,
+        stateRoot: join(value.target, "..state"),
+        dependencies: { clock: CLOCK },
+      }),
+    ).rejects.toBeInstanceOf(ApplySafetyError);
+  });
+
   it("skips an action when plan authorization expires after revalidation", async () => {
     const value = await fixture();
     const times = [
